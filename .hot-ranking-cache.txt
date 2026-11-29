@@ -1,1 +1,1 @@
-traveler-note,dsh-plugin-usage,deepseek-harness-desktop-rust,deepseek-harness-desktop
+traveler-note,piliplus-next,dsh-plugin-usage,deepseek-harness-desktop-rust,deepseek-harness-desktop
