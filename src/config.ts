@@ -99,6 +99,11 @@ export const profileConfig: ProfileConfig = {
 			url: "mailto:website@223910.xyz"
 		},
 		{
+			name: "CeruleanCode",
+			icon: "fa6-brands:github",
+			url: "https://github.com/CeruleanCode",
+		},
+		{
 			name: "导航站",
 			icon: "fa6-solid:compass",
 			url: "https://223910.xyz",
