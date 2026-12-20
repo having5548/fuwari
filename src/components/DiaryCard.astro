@@ -1,0 +1,134 @@
+---
+import path from "node:path";
+import type { CollectionEntry } from "astro:content";
+import { Icon } from "astro-icon/components";
+
+import { formatDateToYYYYMMDD } from "../utils/date-utils";
+import { getDiaryUrlBySlug, getDir } from "../utils/url-utils";
+import ImageWrapper from "./misc/ImageWrapper.astro";
+
+interface Props {
+	class?: string;
+	entry: CollectionEntry<"diary">;
+	style?: string;
+	isLCP?: boolean;
+}
+const { entry, style, isLCP = false } = Astro.props;
+const className = Astro.props.class;
+
+const { title, published, updated, image, description } = entry.data;
+const url = getDiaryUrlBySlug(entry.slug);
+const hasCover = image !== undefined && image !== null && image !== "";
+const coverWidth = "14rem";
+
+const { remarkPluginFrontmatter } = await entry.render();
+---
+<div id={`diary-card-${entry.slug}`} data-slug={entry.slug} data-kind="diary" class:list={["card-base flex flex-col-reverse md:flex-row w-full rounded-[var(--radius-large)] overflow-hidden relative group", className]} style={style}>
+    <div class:list={["pl-6 md:pl-9 pr-6 md:pr-2 pt-6 md:pt-7 pb-6 relative z-10", {"w-full md:w-[calc(100%_-_52px_-_12px)]": !hasCover, "w-full md:flex-1 md:min-w-0": hasCover}]}>
+        <a href={url}
+           class="transition-colors duration-300 group-hover:text-[var(--primary)] w-full block font-bold mb-3 text-3xl text-90
+        dark:text-white/90
+        active:text-[var(--title-active)] dark:active:text-[var(--title-active)]
+        before:w-1 before:h-5 before:rounded-md before:bg-[var(--primary)]
+        before:absolute before:top-[35px] before:left-[18px] before:hidden md:before:block
+        ">
+            {title}
+            <Icon class="inline text-[2rem] text-[var(--primary)] md:hidden translate-y-0.5 absolute" name="material-symbols:chevron-right-rounded" ></Icon>
+            <Icon class="text-[var(--primary)] text-[2rem] transition-all duration-300 hidden md:inline absolute translate-y-0.5 opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0" name="material-symbols:chevron-right-rounded"></Icon>
+        </a>
+
+        <!-- metadata: date and updated date -->
+        <div class="flex flex-wrap text-neutral-500 dark:text-neutral-400 items-center gap-4 gap-x-4 gap-y-2 mb-4">
+            <div class="flex items-center">
+                <div class="meta-icon">
+                    <Icon name="material-symbols:calendar-today-outline-rounded" class="text-xl"></Icon>
+                </div>
+                <span class="text-50 text-sm font-medium">{formatDateToYYYYMMDD(published)}</span>
+            </div>
+            {updated && updated.getTime() !== published.getTime() && (
+                <div class="flex items-center">
+                    <div class="meta-icon">
+                        <Icon name="material-symbols:edit-calendar-outline-rounded" class="text-xl"></Icon>
+                    </div>
+                    <span class="text-50 text-sm font-medium">{formatDateToYYYYMMDD(updated)}</span>
+                </div>
+            )}
+        </div>
+
+        <!-- description -->
+        <div class:list={["transition text-75 mb-3.5 pr-4", {"line-clamp-2 md:line-clamp-1": !description}]}>
+            { description || remarkPluginFrontmatter.excerpt }
+        </div>
+    </div>
+
+    {hasCover && <a href={url} aria-label={title}
+                    class:list={["group/cover",
+                        "w-[var(--coverWidth)] aspect-square mx-auto mt-4 -mb-2 md:mx-0 md:mt-0 md:mb-0 md:mr-3 md:shrink-0 md:self-center",
+                        "relative rounded-xl overflow-hidden active:scale-95 transition-transform duration-300",
+                        "tilt-card"
+                    ]} >
+        <div class="absolute pointer-events-none z-10 w-full h-full group-hover/cover:bg-black/30 group-active/cover:bg-black/50 transition-colors duration-300"></div>
+        <div class="absolute pointer-events-none z-20 w-full h-full flex items-center justify-center ">
+            <Icon name="material-symbols:chevron-right-rounded"
+                  class="transition-all duration-300 opacity-0 group-hover/cover:opacity-100 scale-50 group-hover/cover:scale-100 text-white text-5xl drop-shadow-lg">
+            </Icon>
+        </div>
+        <ImageWrapper src={image} basePath={path.join("content/diary/", getDir(entry.id))} alt={title}
+                  class="w-full h-full object-cover transition-transform duration-700 group-hover/cover:scale-110" isLCP={isLCP}>
+        </ImageWrapper>
+    </a>}
+
+    {!hasCover &&
+        <a href={url} aria-label={title} class="!hidden md:!flex btn-regular w-[3.25rem]
+         absolute right-3 top-3 bottom-3 rounded-xl bg-[var(--enter-btn-bg)]
+         hover:bg-[var(--enter-btn-bg-hover)] active:bg-[var(--enter-btn-bg-active)] active:scale-95
+         border border-[var(--line-divider)]
+        ">
+            <Icon name="material-symbols:chevron-right-rounded"
+                  class="transition text-[var(--primary)] text-4xl mx-auto">
+            </Icon>
+        </a>
+    }
+</div>
+<div class="transition border-t-[1px] border-dashed mx-6 border-black/10 dark:border-white/[0.15] last:border-t-0 md:hidden"></div>
+
+<script define:vars={{ slug: entry.slug }}>
+    function initDiaryCard() {
+        const card = document.getElementById(`diary-card-${slug}`);
+        if (!card) return;
+
+        const tiltElement = card.querySelector('.tilt-card');
+        if (tiltElement) {
+            let frameId;
+            const handleMouseMove = (e) => {
+                if (frameId) cancelAnimationFrame(frameId);
+                frameId = requestAnimationFrame(() => {
+                    const rect = tiltElement.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+                    const rotateX = ((y - centerY) / centerY) * -8;
+                    const rotateY = ((x - centerX) / centerX) * 8;
+                    tiltElement.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.02, 1.02, 1.02)`;
+                });
+            };
+            const handleMouseLeave = () => {
+                if (frameId) cancelAnimationFrame(frameId);
+                tiltElement.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+            };
+            tiltElement.addEventListener('mousemove', handleMouseMove);
+            tiltElement.addEventListener('mouseleave', handleMouseLeave);
+        }
+
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initDiaryCard);
+    } else {
+        initDiaryCard();
+    }
+</script>
+
+<style define:vars={{coverWidth}}>
+</style>

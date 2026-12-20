@@ -1,0 +1,113 @@
+---
+import path from "node:path";
+import ImageWrapper from "@components/misc/ImageWrapper.astro";
+import Markdown from "@components/misc/Markdown.astro";
+import MainGridLayout from "@layouts/MainGridLayout.astro";
+import { getSortedDiaries } from "@utils/diary-utils";
+import { getDiaryUrlBySlug, getDir } from "@utils/url-utils";
+import { Icon } from "astro-icon/components";
+import { formatDateToYYYYMMDD } from "../../utils/date-utils";
+
+export async function getStaticPaths() {
+	const diaries = await getSortedDiaries();
+	return diaries.map((entry, index) => ({
+		params: { slug: entry.slug },
+		props: {
+			entry,
+			newer: diaries[index - 1] ?? null,
+			older: diaries[index + 1] ?? null,
+		},
+	}));
+}
+
+const { entry, newer, older } = Astro.props;
+const { Content, remarkPluginFrontmatter } = await entry.render();
+
+const { title, published, updated, image, description, lang } =
+	entry.data;
+
+---
+<MainGridLayout banner={image} title={title} description={description || remarkPluginFrontmatter.excerpt} lang={lang} setOGTypeArticle={true} showToc={false}>
+    <div class="flex w-full rounded-[var(--radius-large)] overflow-hidden relative mb-4">
+        <article id="post-container" data-page-type="diary" class="card-base z-10 px-6 md:px-9 pt-6 pb-4 relative w-full">
+            <!-- diary badge -->
+            <div class="flex flex-wrap items-center gap-2 mb-3 onload-animation">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--btn-regular-bg)] border border-[var(--line-divider)] text-xs font-bold text-[var(--primary)]">
+                    <Icon name="material-symbols:menu-book-outline-rounded" class="text-base"></Icon>
+                    日记
+                </span>
+                <span class="text-xs text-30">记录生活</span>
+            </div>
+
+            <!-- title -->
+            <div class="relative onload-animation">
+                <h1 class="transition w-full flex items-center font-bold mb-3
+                    text-3xl md:text-[2.25rem]/[2.75rem]
+                    text-black/90 dark:text-white/90
+                    md:before:w-1 before:h-5 before:rounded-md before:bg-[var(--primary)]
+                    before:absolute before:top-[0.75rem] before:left-[-1.125rem]
+                ">
+                    <span>{title}</span>
+                </h1>
+            </div>
+
+            <!-- description/excerpt -->
+            {(description || remarkPluginFrontmatter.excerpt) && (
+                <div class="onload-animation mb-4">
+                    <div class="text-black/75 dark:text-white/75 text-sm leading-relaxed">
+                        {description || remarkPluginFrontmatter.excerpt}
+                    </div>
+                </div>
+            )}
+
+            <!-- metadata: date and updated date -->
+            <div class="flex flex-wrap text-neutral-500 dark:text-neutral-400 items-center gap-4 gap-x-4 gap-y-2 mb-5 onload-animation">
+                <div class="flex items-center">
+                    <div class="meta-icon">
+                        <Icon name="material-symbols:calendar-today-outline-rounded" class="text-xl"></Icon>
+                    </div>
+                    <span class="text-50 text-sm font-medium">{formatDateToYYYYMMDD(published)}</span>
+                </div>
+                {updated && updated.getTime() !== published.getTime() && (
+                    <div class="flex items-center">
+                        <div class="meta-icon">
+                            <Icon name="material-symbols:edit-calendar-outline-rounded" class="text-xl"></Icon>
+                        </div>
+                        <span class="text-50 text-sm font-medium">{formatDateToYYYYMMDD(updated)}</span>
+                    </div>
+                )}
+            </div>
+
+            {image && (
+                <ImageWrapper id="diary-cover" src={image} alt={title} basePath={path.join("content/diary/", getDir(entry.id))} class="w-full aspect-square max-w-[630px] mx-auto mb-8 rounded-xl banner-container onload-animation" isLCP={true} />
+            )}
+
+            <Markdown class="mb-6 markdown-content onload-animation">
+                <Content />
+            </Markdown>
+
+            {(newer || older) && (
+                <nav aria-label="日记导航" class="mt-6 pt-4 border-t border-dashed border-[var(--line-divider)] grid grid-cols-1 sm:grid-cols-2 gap-3 onload-animation">
+                    {newer ? (
+                        <a href={getDiaryUrlBySlug(newer.slug)} class="group flex flex-col gap-1 rounded-xl border border-[var(--line-divider)] bg-[var(--btn-regular-bg)]/40 px-4 py-3 transition hover:border-[var(--primary)]">
+                            <span class="text-xs text-30 inline-flex items-center gap-1">
+                                <Icon name="material-symbols:chevron-left-rounded" class="text-base"></Icon>
+                                较新的日记
+                            </span>
+                            <span class="text-sm font-bold text-75 group-hover:text-[var(--primary)] line-clamp-1">{newer.data.title}</span>
+                        </a>
+                    ) : <div class="hidden sm:block"></div>}
+                    {older && (
+                        <a href={getDiaryUrlBySlug(older.slug)} class="group flex flex-col gap-1 rounded-xl border border-[var(--line-divider)] bg-[var(--btn-regular-bg)]/40 px-4 py-3 transition hover:border-[var(--primary)] sm:text-right">
+                            <span class="text-xs text-30 inline-flex items-center gap-1 sm:justify-end">
+                                较早的日记
+                                <Icon name="material-symbols:chevron-right-rounded" class="text-base"></Icon>
+                            </span>
+                            <span class="text-sm font-bold text-75 group-hover:text-[var(--primary)] line-clamp-1">{older.data.title}</span>
+                        </a>
+                    )}
+                </nav>
+            )}
+        </article>
+    </div>
+</MainGridLayout>

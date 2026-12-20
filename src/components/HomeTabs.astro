@@ -1,0 +1,127 @@
+---
+import type { CollectionEntry } from "astro:content";
+import type { Page } from "astro";
+import { Icon } from "astro-icon/components";
+import DiaryList from "./DiaryList.astro";
+import PostPage from "./PostPage.astro";
+import Pagination from "./control/Pagination.astro";
+
+interface Props {
+	page: Page;
+	diaries: CollectionEntry<"diary">[];
+}
+
+const { page, diaries } = Astro.props;
+const len = page.data.length;
+---
+<div class="home-content-tabs" data-home-tabs>
+    <div class="flex items-center justify-between gap-4 mb-4 onload-animation">
+        <div class="inline-grid grid-cols-2 relative p-1 rounded-full bg-[var(--card-bg)] border border-[var(--line-divider)] shadow-sm" role="tablist" aria-label="首页内容分类">
+            <span data-tab-indicator class="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-[var(--primary)] shadow-md transition-transform duration-300 ease-out" aria-hidden="true"></span>
+            <button type="button" role="tab" id="home-tab-articles" data-tab-target="articles" aria-selected="true" aria-controls="home-panel-articles" class="home-tab-button relative z-10 min-w-[6rem] px-6 py-2 rounded-full text-sm font-bold transition-colors duration-300 cursor-pointer text-white dark:text-black/70">
+                文章
+            </button>
+            <button type="button" role="tab" id="home-tab-diary" data-tab-target="diary" aria-selected="false" aria-controls="home-panel-diary" tabindex="-1" class="home-tab-button relative z-10 min-w-[6rem] px-6 py-2 rounded-full text-sm font-bold transition-colors duration-300 cursor-pointer text-50 hover:text-[var(--primary)]">
+                日记
+            </button>
+        </div>
+        <span class="hidden sm:inline-flex items-center gap-1.5 text-xs text-30" aria-hidden="true">
+            <Icon name="material-symbols:swipe-rounded" class="text-base text-[var(--primary)]"></Icon>
+            切换文章与日记
+        </span>
+    </div>
+
+    <div data-tab-panel="articles" id="home-panel-articles" role="tabpanel" aria-labelledby="home-tab-articles">
+        <PostPage page={page}></PostPage>
+        <Pagination class="mx-auto onload-animation" page={page} style={`animation-delay: calc(var(--content-delay) + ${len * 50}ms)`}></Pagination>
+    </div>
+
+    <div data-tab-panel="diary" id="home-panel-diary" role="tabpanel" aria-labelledby="home-tab-diary" hidden>
+        <DiaryList diaries={diaries}></DiaryList>
+    </div>
+</div>
+
+<script>
+const TAB_STORAGE_KEY = "fuwari-home-content-tab";
+const ACTIVE_TAB_CLASSES = ["text-white", "dark:text-black/70"];
+const INACTIVE_TAB_CLASSES = ["text-50", "hover:text-[var(--primary)]"];
+
+function initHomeTabs() {
+    document.querySelectorAll<HTMLElement>("[data-home-tabs]").forEach((root) => {
+        if (root.dataset.homeTabsReady === "true") return;
+        root.dataset.homeTabsReady = "true";
+
+        const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>("[data-tab-target]"));
+        const panels = Array.from(root.querySelectorAll<HTMLElement>("[data-tab-panel]"));
+        const indicator = root.querySelector<HTMLElement>("[data-tab-indicator]");
+        if (!tabs.length || !indicator) return;
+
+        const setActive = (name: string, persist = false) => {
+            const targetName = tabs.some((tab) => tab.dataset.tabTarget === name) ? name : "articles";
+
+            tabs.forEach((tab) => {
+                const isActive = tab.dataset.tabTarget === targetName;
+                tab.setAttribute("aria-selected", isActive ? "true" : "false");
+                tab.tabIndex = isActive ? 0 : -1;
+                for (const cls of ACTIVE_TAB_CLASSES) tab.classList.toggle(cls, isActive);
+                for (const cls of INACTIVE_TAB_CLASSES) tab.classList.toggle(cls, !isActive);
+            });
+
+            panels.forEach((panel) => {
+                panel.hidden = panel.dataset.tabPanel !== targetName;
+            });
+
+            indicator.style.transform = targetName === "diary" ? "translateX(100%)" : "translateX(0)";
+            root.dataset.activeTab = targetName;
+
+            if (persist) {
+                try {
+                    sessionStorage.setItem(TAB_STORAGE_KEY, targetName);
+                } catch {}
+            }
+        };
+
+        tabs.forEach((tab, index) => {
+            tab.addEventListener("click", () => setActive(tab.dataset.tabTarget || "articles", true));
+            tab.addEventListener("keydown", (event) => {
+                if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return;
+                event.preventDefault();
+                let nextIndex = index;
+                if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+                if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+                if (event.key === "Home") nextIndex = 0;
+                if (event.key === "End") nextIndex = tabs.length - 1;
+                tabs[nextIndex].focus();
+                setActive(tabs[nextIndex].dataset.tabTarget || "articles", true);
+            });
+        });
+
+        let initialTab = "articles";
+        try {
+            const saved = sessionStorage.getItem(TAB_STORAGE_KEY);
+            if (saved === "articles" || saved === "diary") initialTab = saved;
+        } catch {}
+        setActive(initialTab);
+    });
+}
+
+initHomeTabs();
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initHomeTabs);
+}
+document.addEventListener("swup:contentReplaced", initHomeTabs);
+document.addEventListener("astro:page-load", initHomeTabs);
+</script>
+
+<style>
+[data-tab-panel]:not([hidden]) {
+    animation: home-tab-panel-in 0.3s ease both;
+}
+@keyframes home-tab-panel-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-tab-panel]:not([hidden]) { animation: none; }
+}
+</style>

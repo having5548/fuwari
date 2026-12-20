@@ -5,9 +5,10 @@ import { siteConfig } from "../../config";
 interface Props {
 	class?: string;
 	headings: MarkdownHeading[];
+	maxLevels?: number;
 }
 
-let { headings = [] } = Astro.props;
+let { headings = [], maxLevels } = Astro.props;
 
 let minDepth = 10;
 for (const heading of headings) {
@@ -16,7 +17,7 @@ for (const heading of headings) {
 
 const className = Astro.props.class;
 
-const isPostsRoute = Astro.url.pathname.startsWith("/posts/");
+const hasHeadings = headings.length > 0;
 
 const removeTailingHash = (text: string) => {
 	let lastIndexOfHash = text.lastIndexOf("#");
@@ -29,9 +30,9 @@ const removeTailingHash = (text: string) => {
 
 let heading1Count = 1;
 
-const maxLevel = siteConfig.toc.depth;
+const maxLevel = maxLevels ?? siteConfig.toc.depth;
 ---
-{isPostsRoute &&
+{hasHeadings &&
 <table-of-contents class:list={[className, "group"]}>
     {headings.filter((heading) => heading.depth < minDepth + maxLevel).map((heading) =>
             <a href={`#${heading.slug}`} class="px-2 flex gap-2 relative transition w-full min-h-9 rounded-xl

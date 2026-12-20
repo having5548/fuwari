@@ -1,0 +1,29 @@
+---
+import type { CollectionEntry } from "astro:content";
+import DiaryCard from "./DiaryCard.astro";
+
+interface Props {
+	diaries: CollectionEntry<"diary">[];
+}
+
+const { diaries } = Astro.props;
+
+let delay = 0;
+const interval = 50;
+---
+<div class="diary-list-container transition flex flex-col rounded-[var(--radius-large)] bg-[var(--card-bg)] py-1 md:py-0 md:bg-transparent md:gap-4 mb-4">
+    {diaries.length === 0 ? (
+        <div class="card-base w-full px-6 py-12 text-center text-50 onload-animation">
+            还没有日记
+        </div>
+    ) : (
+        diaries.map((entry, index) => (
+            <DiaryCard
+                entry={entry}
+                class="onload-animation"
+                style={`animation-delay: calc(var(--content-delay) + ${delay++ * interval}ms);`}
+                isLCP={index === 0}
+            ></DiaryCard>
+        ))
+    )}
+</div>
